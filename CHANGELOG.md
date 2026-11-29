@@ -12382,3 +12382,13 @@ Games | N: 17026 W: 4390 L: 4197 D: 8439
 Penta | [203, 2027, 3887, 2166, 230]
 https://gedas.pythonanywhere.com/test/2170/
 ```
+
+### 10.0
+
+Same as 9.63
+
+4 threads: 4046 bytes (=)
+MD5: 60d023e59723f5b613910df99f195f35
+
+1 thread: 4024 bytes (=)
+MD5: 7b6eff0e6a90603be2fa1a447e853e84
