@@ -1025,6 +1025,12 @@ enum { thread_count = 1 };
 #else
 static i32 thread_count = 1;
 #endif
+// A single threaded MINI build never needs to stop a search from outside
+#ifdef FULL
+enum { can_stop = true };
+#else
+enum { can_stop = thread_count > 1 };
+#endif
 enum { thread_stack_size = 1024 * 1024 };
 enum { corrhist_size = 65536 };
 
@@ -1345,7 +1351,7 @@ search(
           H(186, 3, H(188, 3, ply + 1), H(188, 3, low), H(188, 3, true)));
 
         // EARLY EXITS
-        if (G(302, stop) || G(302, (depth > 4 && get_time() - start_time > data->max_time))) {
+        if (G(302, (can_stop && stop)) || G(302, (depth > 4 && get_time() - start_time > data->max_time))) {
           return best_score;
         }
 
@@ -1565,31 +1571,27 @@ static void print_info(const Position* pos, const i32 depth, const i32 alpha, co
 }
 #endif
 
-#ifndef FULL
-static void print_uint(u32 value) {
-  char buf[16];
-  i32 i = 15;
-  buf[i] = 0;
-  do {
-    buf[--i] = '0' + value % 10;
-    value /= 10;
-  } while (value);
-  putl(&buf[i]);
+static void print_move(ThreadData* data, const char* label) {
+  putl(label);
+  char move_name[8];
+  move_str(H(50, 3, data->pos.flipped), H(50, 3, &data->stack[0].best_move), H(50, 3, move_name));
+  puts(move_name);
 }
 
-static void print_cp(ThreadData* data, i32 depth, i32 score) {
-  putl("info depth ");
-  print_uint(depth);
-  putl(" score cp ");
-  if (score < 0) {
+#ifndef FULL
+static void print_num(const char* label, i32 value) {
+  putl(label);
+  if (value < 0) {
     putl("-");
-    score = -score;
+    value = -value;
   }
-  print_uint(score);
-  putl(" pv ");
-  char move_name[8];
-  move_str(H(50, 6, data->pos.flipped), H(50, 6, &data->stack[0].best_move), H(50, 6, move_name));
-  puts(move_name);
+  static char buf[16]; // Only the main thread prints, last byte stays zero
+  char* digits = &buf[15];
+  do {
+    *--digits = '0' + value % 10;
+    value /= 10;
+  } while (value);
+  putl(digits);
 }
 #endif
 
@@ -1628,12 +1630,14 @@ void iteratively_deepen(
 
 #ifndef FULL
     // Helper threads have unlimited time, so only the main thread prints
-    if (data->max_time != -1ULL && elapsed <= data->max_time) {
-      print_cp(data, depth, score);
+    if ((i64)elapsed < (i64)data->max_time) {
+      print_num("info depth ", depth);
+      print_num(" score cp ", score);
+      print_move(data, " pv ");
     }
 #endif
 
-    if (G(303, elapsed > data->max_time / 10) || G(303, stop)) {
+    if (G(303, elapsed > data->max_time / 10) || G(303, (can_stop && stop))) {
       break;
     }
   }
@@ -1659,7 +1663,7 @@ S(1) void entry_mini(ThreadHead * head) {
 }
 
 #ifdef NOSTDLIB
-__attribute__((naked)) S(0) long newthread(ThreadHead * head) {
+__attribute__((naked)) S(1) long newthread(ThreadHead * head) {
   __asm__ volatile("mov  rsi, rdi\n"     // arg2 = stack
     "mov  edi, 0x50f00\n" // arg1 = clone flags
     "mov  eax, 56\n"      // SYS_clone
@@ -1692,7 +1696,7 @@ void run_smp() {
   }
 
   iteratively_deepen(max_ply, main_data);
-  stop = true;
+  if (can_stop) { stop = true; }
 
   for (i32 i = 0; i < thread_count - 1; i++) {
     pthread_join(helpers[i], NULL);
@@ -1721,17 +1725,14 @@ void run_smp() {
     max_ply,
 #endif
     main_data);
-  stop = true;
+  if (can_stop) { stop = true; }
 
   for (i32 i = 0; i < thread_count - 1; i++) {
     // TODO: sync ?
   }
 #endif
 
-  char move_name[8];
-  move_str(H(50, 3, main_data->pos.flipped), H(50, 3, &main_data->stack[0].best_move), H(50, 3, move_name));
-  putl("bestmove ");
-  puts(move_name);
+  print_move(main_data, "bestmove ");
 }
 
 #if defined(FULL) && !defined(NOSTDLIB)
@@ -1938,7 +1939,7 @@ S(1) void run() {
       bench();
     }
     else if (!strcmp(line, "gi")) {
-      stop = false;
+      if (can_stop) { stop = false; }
       start_time = get_time();
       main_data->max_time = -1LL;
       run_smp();
@@ -2017,7 +2018,7 @@ S(1) void run() {
 #if defined(FULL) && !defined(NOSTDLIB)
       bg_stop();
 #endif
-      stop = false;
+      if (can_stop) { stop = false; }
 #ifdef FULL
       bool infinite = false;
       while (true) {
