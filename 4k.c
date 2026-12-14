@@ -1571,29 +1571,27 @@ static void print_info(const Position* pos, const i32 depth, const i32 alpha, co
 }
 #endif
 
-static void print_move(ThreadData* data, const char* label) {
-  putl(label);
-  char move_name[8];
-  move_str(H(50, 3, data->pos.flipped), H(50, 3, &data->stack[0].best_move), H(50, 3, move_name));
-  puts(move_name);
-}
+G(333, S(1) void print_move(H(334, 1, ThreadData* const data), H(334, 1, const char* const label)) {
+  G(335, putl(label);)
+    G(335, char move_name[8];
+  move_str(H(50, 3, data->pos.flipped), H(50, 3, &data->stack[0].best_move), H(50, 3, move_name));)
+    puts(move_name);
+})
 
-#ifndef FULL
-static void print_num(const char* label, i32 value) {
-  putl(label);
+G(333, S(1) void print_num(H(336, 1, const char* const label), H(336, 1, A(1, i16, i32, i64) value)) {
+  G(337, putl(label);
   if (value < 0) {
-    putl("-");
-    value = -value;
-  }
-  static char buf[16]; // Only the main thread prints, last byte stays zero
-  char* digits = &buf[15];
-  do {
-    *--digits = '0' + value % 10;
-    value /= 10;
-  } while (value);
+    G(338, putl("-");)
+      G(338, value = -value;)
+  })
+    G(337, static char buf[16]; // Must stay static, the last byte is the terminator
+  char* digits = &buf[15];)
+    do {
+      *--digits = G(339, '0') + G(339, value % 10);
+      value /= 10;
+    } while (value);
   putl(digits);
-}
-#endif
+})
 
 S(1)
 void iteratively_deepen(
@@ -1631,9 +1629,9 @@ void iteratively_deepen(
 #ifndef FULL
     // Helper threads have unlimited time, so only the main thread prints
     if ((i64)elapsed < (i64)data->max_time) {
-      print_num("info depth ", depth);
-      print_num(" score cp ", score);
-      print_move(data, " pv ");
+      print_num(H(336, 2, "info depth "), H(336, 2, depth));
+      print_num(H(336, 3, " score cp "), H(336, 3, score));
+      print_move(H(334, 2, data), H(334, 2, " pv "));
     }
 #endif
 
@@ -1732,7 +1730,7 @@ void run_smp() {
   }
 #endif
 
-  print_move(main_data, "bestmove ");
+  print_move(H(334, 3, main_data), H(334, 3, "bestmove "));
 }
 
 #if defined(FULL) && !defined(NOSTDLIB)
