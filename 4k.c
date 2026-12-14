@@ -1565,6 +1565,34 @@ static void print_info(const Position* pos, const i32 depth, const i32 alpha, co
 }
 #endif
 
+#ifndef FULL
+static void print_uint(u32 value) {
+  char buf[16];
+  i32 i = 15;
+  buf[i] = 0;
+  do {
+    buf[--i] = '0' + value % 10;
+    value /= 10;
+  } while (value);
+  putl(&buf[i]);
+}
+
+static void print_cp(ThreadData* data, i32 depth, i32 score) {
+  putl("info depth ");
+  print_uint(depth);
+  putl(" score cp ");
+  if (score < 0) {
+    putl("-");
+    score = -score;
+  }
+  print_uint(score);
+  putl(" pv ");
+  char move_name[8];
+  move_str(H(50, 6, data->pos.flipped), H(50, 6, &data->stack[0].best_move), H(50, 6, move_name));
+  puts(move_name);
+}
+#endif
+
 S(1)
 void iteratively_deepen(
 #ifdef FULL
@@ -1597,6 +1625,13 @@ void iteratively_deepen(
         G(257, window *= 2;)
           G(257, if (G(258, (G(259, score < beta) && G(259, score > alpha))) || G(258, elapsed > data->max_time)) { break; })
       }
+
+#ifndef FULL
+    // Helper threads have unlimited time, so only the main thread prints
+    if (data->max_time != -1ULL && elapsed <= data->max_time) {
+      print_cp(data, depth, score);
+    }
+#endif
 
     if (G(303, elapsed > data->max_time / 10) || G(303, stop)) {
       break;
