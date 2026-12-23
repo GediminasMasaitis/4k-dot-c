@@ -1687,7 +1687,8 @@ void iteratively_deepen(
 #ifndef FULL
     // Helper threads have unlimited time, so only the main thread prints
     if ((i64)elapsed < (i64)data->max_time) {
-      print_num(H(336, 2, "info score cp "), H(336, 2, score));
+      print_num(H(336, 3, "info depth "), H(336, 3, depth));
+      print_num(H(336, 2, " score cp "), H(336, 2, score));
       print_move(" pv ");
     }
 #endif
