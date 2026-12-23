@@ -12414,3 +12414,13 @@ MD5: 97a330abe42f6cfa07a5f950e68076f9
 
 1 thread: 3978 bytes (-24)
 MD5: 6a68fedaa851565b19bc52df0ae25bb9
+
+### 10.3
+
+Permute for new compiler flags
+
+4 threads: 3991 bytes (-13)
+MD5: 09e5190d5007eb69a0051a80afc694bd
+
+1 thread: 3973 bytes (-5)
+MD5: e46af93e7b6476846add3a0bc6feefc4
