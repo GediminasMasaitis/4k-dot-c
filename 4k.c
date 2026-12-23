@@ -1085,6 +1085,7 @@ typedef struct [[nodiscard]] {
   G(119, A(1, i16, i32, i64) static_eval;)
   G(119, A(3, u8, i16, u16, i32, u32, i64, u64) num_moves;)
   G(119, Move killer;)
+  G(119, A(0, bool, i8, u8, i16, u16, i32, u32, i64, u64) cut_node;)
   G(119, Move prev_move;)
 } SearchStack;
 
@@ -1309,6 +1310,7 @@ search(
       Position npos = *pos;
       G(211, flip_pos(&npos);)
       G(211, npos.ep = 0;)
+      G(211, ss[1].cut_node = !ss->cut_node;)
       G(211, A(0, i16, u16, i32, i64) nmp_red = (static_eval - beta) / 98; if (nmp_red > 3) { nmp_red = 3; })
       const A(2, i16, i32, i64) score = -search(
 #ifdef FULL
@@ -1381,12 +1383,14 @@ search(
 
     // LATE MOVE REDUCTION
     A(1, i32, i64)
-    reduction = G(228, depth > 3) && G(228, move_score <= 0) ? G(229, moves_evaluated / 10) + G(229, depth / 10) + G(229, !improving) +
+    reduction = G(228, depth > 3) && G(228, move_score <= 0) ? G(229, moves_evaluated / 10) + G(229, depth / 10) + G(229, !improving) + G(229, ss->cut_node) +
                                                                    G(229, (move_score / -370)) + G(229, (G(230, alpha) == G(230, beta - 1)))
                                                              : 0;
 
     A(2, i16, i32, i64) score;
     while (true) {
+      // Expect a cut node after a reduction, otherwise the opposite of this node, never on the PV
+      ss[1].cut_node = G(340, reduction) || G(340, (G(341, !ss->cut_node) && G(341, low == -alpha - 1)));
       score = -search(
 #ifdef FULL
           nodes,
