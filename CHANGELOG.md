@@ -12402,3 +12402,15 @@ MD5: a39e85e8acbd70b5a9343a6ab9105a4b
 
 1 thread: 4002 bytes (-22)
 MD5: ad3fbd69eaa1c73f2fff4d19859909c5
+
+### 10.2
+
+Tune compiler flags for size
+
+Add -mpreferred-stack-boundary=3 -fno-tree-scev-cprop -fno-ira-hoist-pressure -fno-tree-dce
+
+4 threads: 4004 bytes (-25)
+MD5: 97a330abe42f6cfa07a5f950e68076f9
+
+1 thread: 3978 bytes (-24)
+MD5: 6a68fedaa851565b19bc52df0ae25bb9
