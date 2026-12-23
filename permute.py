@@ -7,6 +7,7 @@ import math
 import subprocess
 import os
 import shutil
+import tempfile
 import hashlib
 from tqdm import tqdm
 from concurrent.futures import ThreadPoolExecutor
@@ -24,8 +25,8 @@ enable_random_shuffle = False
 random_seed = None
 num_runs = 999
 pass_operations = ['permute', 'static', 'const', 'alt']
-static_combo_size = 1
-const_combo_size = 1
+static_combo_size = 2
+const_combo_size = 2
 alt_combo_size = 1
 # 0 = unlimited; otherwise cap the alt combo round at this many variants,
 # best promise (sum of the members' single-flip size deltas) first.
@@ -39,8 +40,8 @@ const_max_iterations = 0
 alt_max_iterations = 0
 # For combo (size >= 2) rounds: first run a single-flip round, then drop
 # flips whose asm is identical to the baseline's from the combo round.
-static_prune_noops = False
-alt_prune_noops = False
+static_prune_noops = True
+alt_prune_noops = True
 # Within a site, collapse active flips whose asm is identical to a single
 # representative before enumerating combos (needs alt_prune_noops for the
 # asm hashes; classmates are interchangeable in combos with high odds).
@@ -118,9 +119,46 @@ def save_error_source(source_content, error):
         with open(err_path, 'w') as f:
             f.write(str(error))
 
+# Bytes loader.asm adds on top of the .paq payload; None when unknown.
+loader_overhead = None
+
+def measure_loader_overhead():
+    """Assemble loader.asm around a dummy payload and return the bytes it
+    adds to the .paq size, or None (with a warning) if that fails.
+
+    The loader's length depends on neither the payload nor the values of
+    START_LOCATION/IMAGE_SIZE, so one measurement holds for every variant.
+    """
+    stub_size = 64
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, 'build'))
+        with open(os.path.join(tmp, 'build', '4kc.paq'), 'wb') as f:
+            f.write(bytes(stub_size))
+        try:
+            subprocess.run(
+                ['nasm', '-f', 'bin', '-DSTART_LOCATION=0x401000',
+                 '-DIMAGE_SIZE=6000', f'-DDIRECT_BITS={compress_direct_bits}',
+                 '-o', 'packed', os.path.abspath('loader.asm')],
+                cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, check=True)
+        except (OSError, subprocess.CalledProcessError) as e:
+            print('Warning: could not assemble loader.asm, packed sizes '
+                  f'will not be shown: {getattr(e, "output", None) or e}')
+            return None
+        return os.path.getsize(os.path.join(tmp, 'packed')) - stub_size
+
 def fmt_size(size):
     if size == float('inf'):
         return 'N/A'
+    if use_compression:
+        packed = ''
+        if loader_overhead is not None:
+            packed = f', packed {(size + 7) // 8 + loader_overhead}B'
+        return f'{size}b ({size/8:.3f}B{packed})'
+    return f'{size}B'
+
+def fmt_delta(size):
+    """Format a size difference, where a packed total makes no sense."""
     if use_compression:
         return f'{size}b ({size/8:.3f}B)'
     return f'{size}B'
@@ -1092,7 +1130,7 @@ class SpeculativeEngine:
                 stats_bar.set_description(
                     f'{stats_prefix}   Run best: {fmt_size(cur_best)}'
                     f'   Global best: {fmt_size(global_best_size)}'
-                    f'   Saved this run: {fmt_size(saved)}'
+                    f'   Saved this run: {fmt_delta(saved)}'
                 )
 
             total_bar.update(1)
@@ -1164,7 +1202,7 @@ class SpeculativeEngine:
             desc=(
                 f'{stats_prefix}   Run best: {fmt_size(self.best_size)}'
                 f'   Global best: {fmt_size(global_best_size)}'
-                f'   Saved this run: {fmt_size(saved_run)}'
+                f'   Saved this run: {fmt_delta(saved_run)}'
             ),
             bar_format='{desc}',
             position=0,
@@ -1344,7 +1382,7 @@ def run_patch_round(variants, baseline, find_spans, src_path, pass_best,
         desc=(
             f'{stats_prefix}   Run best: {fmt_size(pass_best["best"])}'
             f'   Global best: {fmt_size(global_best_size)}'
-            f'   Saved this run: {fmt_size(pass_best["initial"] - pass_best["best"])}'
+            f'   Saved this run: {fmt_delta(pass_best["initial"] - pass_best["best"])}'
         ),
         bar_format='{desc}',
         position=0,
@@ -1518,7 +1556,7 @@ def run_patch_round(variants, baseline, find_spans, src_path, pass_best,
                 header_bar.set_description(
                     f'{stats_prefix}   Run best: {fmt_size(cur_best)}'
                     f'   Global best: {fmt_size(global_best_size)}'
-                    f'   Saved this run: {fmt_size(cur_saved)}'
+                    f'   Saved this run: {fmt_delta(cur_saved)}'
                 )
                 if global_improved:
                     progress_bar.write(
@@ -1555,7 +1593,7 @@ def run_patch_round(variants, baseline, find_spans, src_path, pass_best,
     header_bar.set_description(
         f'{stats_prefix}   Run best: {fmt_size(pass_best["best"])}'
         f'   Global best: {fmt_size(global_best_size)}'
-        f'   Saved this run: {fmt_size(pass_best["initial"] - pass_best["best"])}'
+        f'   Saved this run: {fmt_delta(pass_best["initial"] - pass_best["best"])}'
         f'   Improvements: {state["improvements"]}'
         f'   Stale discards: {state["stale"]}'
         f'   {"IMPROVED" if any_improved else "no change"}'
@@ -1812,7 +1850,7 @@ def toolchain_fingerprint():
     return ' '.join(parts)
 
 def main():
-    global global_best_size, global_best_src, _uid_counter
+    global global_best_size, global_best_src, _uid_counter, loader_overhead
 
     signal.signal(signal.SIGINT, _on_sigint)
 
@@ -1868,6 +1906,9 @@ def main():
         print('Building compressor...')
         subprocess.run(['make', 'compressor'], check=True)
         os.chmod('compressor', 0o755)
+        loader_overhead = measure_loader_overhead()
+        if loader_overhead is not None:
+            print(f'Loader overhead: {loader_overhead}B')
 
     load_persistent_caches()
     journal_event('session-start',
