@@ -207,8 +207,7 @@ static double mono_sec(void) {
 
 static inline void counter_update(unsigned char prob[2], int bit) {
   prob[bit] += 1;
-  if (prob[!bit] > 1)
-    prob[!bit] >>= 1;
+  prob[!bit] = (prob[!bit] + 1) >> 1;
 }
 
 static unsigned char *alloc_padded(const unsigned char *ctx, const unsigned char *data, int size) {
@@ -311,9 +310,9 @@ static int arith_finish(const ArithCoder *ac) {
 }
 
 static unsigned int encode_weight_mask(const ModelSet *ml, unsigned char *masks, int terminate) {
-  unsigned int wmask = 0;
+  unsigned int wmask = 1u << 31; /* loader weights start one step up */
   int remaining = ml->num_models;
-  int bit = 31;
+  int bit = 30;
   for (int w = 0; remaining; w++) {
     for (int m = 0; m < ml->num_models; m++) {
       if (ml->models[m].weight == w) {
@@ -335,7 +334,7 @@ static unsigned int encode_weight_mask(const ModelSet *ml, unsigned char *masks,
 }
 
 static void decode_weight_mask(unsigned int wmask, int num_models, const unsigned char *ctx_masks, int *weights, unsigned int *ext_masks) {
-  int wval = 0;
+  int wval = -1;
   for (int n = 0; n < num_models; n++) {
     while (wmask & 0x80000000u) {
       wmask <<= 1;
@@ -401,7 +400,7 @@ static int compute_single_model(const unsigned char *data, int total_bits, unsig
       if (base + off < total_bits) {
         int bit = get_bit(data, base + off);
         CtxEntry *e = ctx_table_probe(ht, ht_size, mask, data, base + off, generation);
-        int boost = (e->prob[0] == 0 || e->prob[1] == 0) ? 2 : 0;
+        int boost = e->prob[0] == 0 || e->prob[1] == 0;
         if (e->prob[0] || e->prob[1])
           needs_commit = 1;
         rp = (float)(e->prob[bit] << boost);
@@ -668,7 +667,7 @@ static void encode_from_stream_direct(ArithCoder *ac, const HashBitStream *hb, u
       if (dt == serv_dt && serv_dt)
         serv_undo[serv_undo_len++] = slot;
       unsigned char *e = &dt[2u * slot];
-      unsigned int shift = (1 - (((e[0] + 255) & (e[1] + 255)) >> 8)) * 2 + hb->weights[m];
+      unsigned int shift = (1 - (((e[0] + 255) & (e[1] + 255)) >> 8)) + hb->weights[m];
       probs[0] += (unsigned)e[0] << shift;
       probs[1] += (unsigned)e[1] << shift;
       matched[m] = e;
@@ -677,8 +676,7 @@ static void encode_from_stream_direct(ArithCoder *ac, const HashBitStream *hb, u
     for (int m = 0; m < num; m++) {
       unsigned char *e = matched[m];
       e[bit] += 1;
-      if (e[1 - bit] > 1)
-        e[1 - bit] >>= 1;
+      e[1 - bit] = (e[1 - bit] + 1) >> 1;
     }
   }
 }
@@ -809,7 +807,7 @@ static int decompress_4k_direct(const unsigned char *cdata, unsigned char *out, 
     for (int m = 0; m < num; m++) {
       unsigned int h = (bp == 0) ? ctx_hash_initial(ext_masks[m]) : ctx_hash(dp, bp - 1, ext_masks[m]);
       unsigned char *e = &dt[2u * (h >> (32 - direct_bits))];
-      unsigned int shift = (1 - (((e[0] + 255) & (e[1] + 255)) >> 8)) * 2 + weights[m];
+      unsigned int shift = (1 - (((e[0] + 255) & (e[1] + 255)) >> 8)) + weights[m];
       probs[0] += (unsigned)e[0] << shift;
       probs[1] += (unsigned)e[1] << shift;
       matched[m] = e;
@@ -835,8 +833,7 @@ static int decompress_4k_direct(const unsigned char *cdata, unsigned char *out, 
     for (int m = 0; m < num; m++) {
       unsigned char *e = matched[m];
       e[bit] += 1;
-      if (e[1 - bit] > 1)
-        e[1 - bit] >>= 1;
+      e[1 - bit] = (e[1 - bit] + 1) >> 1;
     }
     if (bp > 0 && bit) {
       int dbp = bp - 1;

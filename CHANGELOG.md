@@ -12392,3 +12392,13 @@ MD5: 60d023e59723f5b613910df99f195f35
 
 1 thread: 4024 bytes (=)
 MD5: 7b6eff0e6a90603be2fa1a447e853e84
+
+### 10.1
+
+Simplify counter boost and decay in compressor and loader
+
+4 threads: 4029 bytes (-17)
+MD5: a39e85e8acbd70b5a9343a6ab9105a4b
+
+1 thread: 4002 bytes (-22)
+MD5: ad3fbd69eaa1c73f2fff4d19859909c5

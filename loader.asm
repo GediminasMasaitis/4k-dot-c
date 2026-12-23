@@ -34,7 +34,7 @@ top:
     db      0xBA
     incbin  PAQ, 2, 4
     push    rcx
-    push    20
+    push    10
     AT 0x0F
     mov     esi, 0x3E0002
     pop     r10
@@ -66,9 +66,8 @@ upd:
     xchg    eax, ecx
     db      0x35
     dd      1
+    inc     byte [rax]
     shr     byte [rax], 1
-    jnz     ul
-    rcl     byte [rax], 1
 ul: pop     rcx
     jrcxz   top
     add     ecx, edi
@@ -89,12 +88,12 @@ re: test    ebp, ebp
     sub     ebp, eax
     jmp     short wr
 rest:
-    push    40
+    push    20
     pop     r11
     mov     sil, masks - ehdr
     jae     START_LOCATION
 incw:
-    inc     ch
+    dec     ch
 wl: add     edx, edx
     jc      incw
     jz      re
@@ -117,17 +116,16 @@ next:
     push    rax
     movzx   edi, byte [rax-1]
     movzx   eax, byte [rax]
-    test    eax, eax
-    jz      bo
-    test    edi, edi
-    jnz     nb
-bo: mov     cl, 2
-nb: add     cl, ch
+    ; cl = weight, plus 1 if either count is 0; ch is -weight - 2
+    neg     eax
+    sbb     cl, cl
+    neg     edi
+    sbb     cl, ch
     add     eax, edi
     shl     eax, cl
-    add     r11d, eax
+    sub     r11d, eax
     shl     edi, cl
-    add     r10d, edi
+    sub     r10d, edi
     jmp     short wl
 
 masks:
