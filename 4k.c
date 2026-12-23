@@ -74,7 +74,7 @@ enum [[nodiscard]] {
     stderr = 2,
   };
 
-G(1, [[nodiscard]] S(1) A(1, i32, u32, i64, u64) atoi(const char* restrict string) {
+G(1, [[nodiscard]] S(0) A(2, i32, u32, i64, u64) atoi(const char* restrict string) {
   A(1, i32, u32, i64, u64) result = 0;
   while (*string)
     result = result * 10 + *string++ - '0';
@@ -104,25 +104,6 @@ G(1, [[nodiscard]] static bool strcmp(const char* restrict lhs, const char* rest
   return false;
 })
 
-G(1, S(0) void putl(const char* const restrict string) {
-  A(2, i16, u16, i32, u32, i64, u64) length = 0;
-  while (string[length]) {
-    ssize_t ret;
-    asm volatile("syscall" : "=a"(ret) : "0"(1), "D"(stdout), "S"(&string[length]), "d"(1) : "rcx", "r11", "memory");
-    length++;
-  }
-}
-
-S(1) void puts(const char* const restrict string) {
-  putl(string);
-  putl("\n");
-})
-
-G(1, S(1) void exit_now() {
-  asm volatile("syscall" : : "a"(60));
-  __builtin_unreachable();
-})
-
 G(1, // Non-standard, gets but a word instead of a line
   S(0) bool getl(char* restrict string) {
   while (true) {
@@ -144,6 +125,25 @@ G(1, // Non-standard, gets but a word instead of a line
 
     string++;
   }
+})
+
+G(1, S(1) void exit_now() {
+  asm volatile("syscall" : : "a"(60));
+  __builtin_unreachable();
+})
+
+G(1, S(0) void putl(const char* const restrict string) {
+  A(2, i16, u16, i32, u32, i64, u64) length = 0;
+  while (string[length]) {
+    ssize_t ret;
+    asm volatile("syscall" : "=a"(ret) : "0"(1), "D"(stdout), "S"(&string[length]), "d"(1) : "rcx", "r11", "memory");
+    length++;
+  }
+}
+
+S(0) void puts(const char* const restrict string) {
+  putl(string);
+  putl("\n");
 })
 
 #ifdef FULL
@@ -364,7 +364,7 @@ G(16, [[nodiscard]] S(1) u64 southwest(const u64 bb) {
   return G(23, shift(H(10, 5, -9), H(10, 5, ~0x8080808080808080ull), H(10, 5, bb)));
 })
 
-G(25, S(1) u64 diag_mask[64];)
+G(25, S(0) u64 diag_mask[64];)
 
 G(25, [[nodiscard]] S(1)
   u64 ray(H(26, 1, const u64 blockers), H(26, 1, const u64 mask), H(26, 1, const u64 bb), H(26, 1, const A(2, i8, i16, i32, i64) shift_by)) {
@@ -418,7 +418,7 @@ G(46, S(1) void swapu32(G(47, u32a* const lhs), G(47, u32a* const rhs)) {
 
 S(1) void swapmoves(G(48, Move* const lhs), G(48, Move* const rhs)) { swapu32(G(49, (u32a*)rhs), G(49, (u32a*)lhs)); })
 
-G(46, S(1) void move_str(H(50, 1, const A(1, bool, i8, u8, i16, u16, i32, u32, i64, u64) flip), H(50, 1, const Move* restrict move),
+G(46, S(1) void move_str(H(50, 1, const A(0, bool, i8, u8, i16, u16, i32, u32, i64, u64) flip), H(50, 1, const Move* restrict move),
   H(50, 1, char* restrict str)) {
   assert(move->from >= 0);
   assert(move->from < 64);
@@ -458,8 +458,8 @@ G(57, [[nodiscard]] S(1) A(6, bool, i8, u8, i16, u16, i32, u32, i64, u64) is_att
     G(59, const u64 blockers = theirs | pos->colour[0];)
     return G(60, G(61, (G(62, southwest(pawns)) | G(62, southeast(pawns)))) & G(61, bb)) ||
     G(60, G(65, rook(H(41, 2, blockers), H(41, 2, bb))) & G(65, (pos->pieces[Rook] | pos->pieces[Queen])) & G(65, theirs)) ||
-    G(60, G(63, bishop(H(43, 2, blockers), H(43, 2, bb))) & G(63, theirs) & G(63, (pos->pieces[Bishop] | pos->pieces[Queen]))) ||
-    G(60, G(64, pos->pieces[King]) & G(64, king(bb)) & G(64, theirs)) || G(60, G(66, pos->pieces[Knight]) & G(66, knight(bb)) & G(66, theirs));
+    G(60, G(64, pos->pieces[King]) & G(64, king(bb)) & G(64, theirs)) ||
+    G(60, G(63, bishop(H(43, 2, blockers), H(43, 2, bb))) & G(63, theirs) & G(63, (pos->pieces[Bishop] | pos->pieces[Queen]))) || G(60, G(66, pos->pieces[Knight]) & G(66, knight(bb)) & G(66, theirs));
 })
 
 G(57, [[nodiscard]] S(1) u64 get_mobility(H(69, 1, const Position* pos), H(69, 1, const A(6, i8, u8, i16, u16, i32, u32, i64, u64) piece),
@@ -468,7 +468,7 @@ G(57, [[nodiscard]] S(1) u64 get_mobility(H(69, 1, const Position* pos), H(69, 1
   const u64 bb = 1ULL << sq;
   G(70, if (piece == King) { moves = king(bb); })
   else G(70, if (piece == Knight) { moves = knight(bb); }) else {
-    const u64 blockers = G(71, pos->colour[1]) | G(71, pos->colour[0]);
+    const u64 blockers = G(71, pos->colour[0]) | G(71, pos->colour[1]);
     G(72, if (piece != Bishop) { moves |= rook(H(41, 3, blockers), H(41, 3, bb)); })
       G(72, if (piece != Rook) { moves |= bishop(H(43, 3, blockers), H(43, 3, bb)); })
   }
@@ -608,14 +608,12 @@ G(74, S(0) Move* generate_pawn_moves(H(93, 1, u64 to_mask), H(93, 1, const Posit
     assert(to < 64);
     assert(piece_on(H(55, 5, pos), H(55, 5, from)) == Pawn);
     const A(1, i8, u8, i16, u16, i32, u32, i64, u64) takes = piece_on(H(55, 6, pos), H(55, 6, to));
-    if (to > 55) {
-      for (A(6, i8, u8, i16, u16, i32, u32, i64, u64) piece = Queen; piece >= Knight; piece--) {
-        *movelist++ = ((Move) { .from = from, .to = to, .promo = piece, .takes_piece = takes });
-      }
-    }
-    else {
-      *movelist++ = ((Move) { .from = from, .to = to, .promo = None, .takes_piece = takes });
-    }
+    // Must stay signed, it goes below zero for moves without promotion
+    A(2, i8, i16, i32, i64) piece = to > 55 ? Queen : None;
+    do {
+      *movelist++ = ((Move) { .from = from, .to = to, .promo = piece, .takes_piece = takes });
+      piece--;
+    } while (piece > Pawn);
   }
 
   return movelist;
@@ -789,22 +787,22 @@ static bool get_fen(Position* restrict pos, char* restrict fen) {
 
 typedef struct [[nodiscard]] __attribute__((packed)) {
   i16 material[6];
-  H(116, 1, H(117, 1, i8 king_shield[2];) H(117, 1, i8 piece_threats[2];) H(117, 1, i8 passed_king_distance[2];) H(117, 1, i8 bishop_pawns[2];)
-    H(117, 1, i8 pawn_threat[5];))
+  H(116, 1, H(117, 1, i8 king_shield[2];) H(117, 1, i8 passed_king_distance[2];) H(117, 1, i8 bishop_pawns[2];) H(117, 1, i8 pawn_threat[5];)
+    H(117, 1, i8 piece_threats[2];))
     H(116, 1, H(119, 1, i8 mobilities[5];) H(119, 1, i8 passed_blocked_pawns[6];) H(119, 1, i8 pawn_attacked_penalty[2];) H(119, 1, i8 pst_file[48];)
       H(119, 1, i8 open_files[12];) H(119, 1, i8 tempo;))
-    H(116, 1, H(118, 1, i8 pst_rank[48];) H(118, 1, i8 passed_pawns[6];) H(118, 1, i8 king_attacks[5];) H(118, 1, i8 phalanx_pawn[6];) H(118, 1, i8 bishop_pair;)
-      H(118, 1, i8 protected_pawn[6];))
+    H(116, 1, H(118, 1, i8 pst_rank[48];) H(118, 1, i8 passed_pawns[6];) H(118, 1, i8 king_attacks[5];) H(118, 1, i8 protected_pawn[6];) H(118, 1, i8 bishop_pair;)
+      H(118, 1, i8 phalanx_pawn[6];))
 } EvalParams;
 
 typedef struct [[nodiscard]] __attribute__((packed)) {
   i32 material[6];
-  H(116, 2, H(117, 2, i32 king_shield[2];) H(117, 2, i32 piece_threats[2];) H(117, 2, i32 passed_king_distance[2];) H(117, 2, i32 bishop_pawns[2];)
-    H(117, 2, i32 pawn_threat[5];))
+  H(116, 2, H(117, 2, i32 king_shield[2];) H(117, 2, i32 passed_king_distance[2];) H(117, 2, i32 bishop_pawns[2];) H(117, 2, i32 pawn_threat[5];)
+    H(117, 2, i32 piece_threats[2];))
     H(116, 2, H(119, 2, i32 mobilities[5];) H(119, 2, i32 passed_blocked_pawns[6];) H(119, 2, i32 pawn_attacked_penalty[2];) H(119, 2, i32 pst_file[48];)
       H(119, 2, i32 open_files[12];) H(119, 2, i32 tempo;))
-    H(116, 2, H(118, 2, i32 pst_rank[48];) H(118, 2, i32 passed_pawns[6];) H(118, 2, i32 king_attacks[5];) H(118, 2, i32 phalanx_pawn[6];) H(118, 2, i32 bishop_pair;)
-      H(118, 2, i32 protected_pawn[6];))
+    H(116, 2, H(118, 2, i32 pst_rank[48];) H(118, 2, i32 passed_pawns[6];) H(118, 2, i32 king_attacks[5];) H(118, 2, i32 protected_pawn[6];) H(118, 2, i32 bishop_pair;)
+      H(118, 2, i32 phalanx_pawn[6];))
 } EvalParamsMerged;
 
 typedef struct [[nodiscard]] __attribute__((packed)) {
@@ -813,7 +811,7 @@ typedef struct [[nodiscard]] __attribute__((packed)) {
     G(120, EvalParams mg;)
 } EvalParamsInitial;
 
-G(121, S(0) EvalParamsMerged eval_params;)
+G(121, S(1) EvalParamsMerged eval_params;)
 
 G(121, // EVAL PARAMETERS
   __attribute__((aligned(8))) S(1) C(1) EvalParamsInitial initial_params = { .phases = {0, 0, 1, 1, 2, 4},
@@ -891,7 +889,7 @@ G(121, // EVAL PARAMETERS
                                                                                 .tempo = 17,
                                                                             } };)
 
-                                                                            G(121, [[nodiscard]] S(1) A(1, i32, i64) combine_eval_param(H(122, 1, const A(1, i16, i32, i64) mg_val), H(122, 1, const A(2, i16, i32, i64) eg_val)) {
+                                                                            G(121, [[nodiscard]] S(1) A(1, i32, i64) combine_eval_param(H(122, 1, const A(1, i16, i32, i64) mg_val), H(122, 1, const A(1, i16, i32, i64) eg_val)) {
   return G(123, mg_val) + G(123, (eg_val << 16));
 })
 
@@ -1021,15 +1019,15 @@ enum { Upper = 0, Lower = 1, Exact = 2 };
 enum { max_ply = 96 };
 enum { mate = 31744, inf = 32256 };
 #ifdef NOSTDLIB
-enum { thread_count = 1 };
+enum { thread_count = 4 };
 #else
 static i32 thread_count = 1;
 #endif
-// A single threaded MINI build never needs to stop a search from outside
+// MINI has no stop flag, run_smp stops the helpers by moving start_time instead
 #ifdef FULL
 enum { can_stop = true };
 #else
-enum { can_stop = thread_count > 1 };
+enum { can_stop = false };
 #endif
 enum { thread_stack_size = 1024 * 1024 };
 enum { corrhist_size = 65536 };
@@ -1037,8 +1035,8 @@ enum { corrhist_size = 65536 };
 typedef struct [[nodiscard]] {
   G(119, u64 position_hash;)
     G(119, Move prev_move;)
-    G(119, A(1, i16, i32, i64) static_eval;)
     G(119, Move best_move;)
+    G(119, A(1, i16, i32, i64) static_eval;)
     G(119, A(3, u8, i16, u16, i32, u32, i64, u64) num_moves;)
     G(119, Move killer;)
   } SearchStack;
@@ -1047,9 +1045,9 @@ typedef struct [[nodiscard]] __attribute__((packed)) {
   G(178, i16 score;)
     G(178, Move move;)
     G(178, u16 partial_hash;)
+    G(178, i8 depth;)
     G(178, i16 static_eval;)
     G(178, u8 flag;)
-    G(178, i8 depth;)
 } TTEntry;
 _Static_assert(sizeof(TTEntry) == 12);
 
@@ -1083,8 +1081,8 @@ __attribute__((aligned(4096))) u8 thread_stacks[thread_count][thread_stack_size]
 __attribute__((aligned(4096))) u8 thread_stacks[thread_count][thread_stack_size];
 __attribute__((section(".bss.zztt"))) S(0) TTEntry tt[tt_length];
 #endif
-G(180, S(1) u64 start_time;)
 G(180, S(1) volatile bool stop;)
+G(180, S(1) volatile u64 start_time;)
 
 #if defined(__x86_64__) || defined(_M_X64)
 typedef long long __attribute__((__vector_size__(16))) i128;
@@ -1094,7 +1092,7 @@ typedef long long __attribute__((__vector_size__(16))) i128;
 
   // USE 16 BYTE POSITION SEGMENTS AS KEYS FOR AES
   const u8* const data = (const u8*)pos;
-  for (A(1, i8, u8, i16, u16, i32, u32, i64, u64) i = 0; i < 6; i++) {
+  for (A(0, i8, u8, i16, u16, i32, u32, i64, u64) i = 0; i < 6; i++) {
     i128 key;
     __builtin_memcpy(&key, data + G(181, i) * G(181, 16), 16);
     hash = __builtin_ia32_aesenc128(hash, key);
@@ -1217,13 +1215,13 @@ search(
   // STATIC EVAL WITH CORRECTION HISTORY
   u64 corr_hashes[8] = { 0 };
   G(197, i32 * corr_entries[8];)
-    G(197, corr_hashes[3] = get_material_hash(pos);)
-    G(197, corr_hashes[5] = G(271, (G(272, ss->prev_move.from) | G(272, ss->prev_move.to << 8))) + G(271, 16384);)
-    G(197, get_nonpawn_hashes(corr_hashes, pos);)
     G(197, get_piece_hashes(H(300, 2, pos), H(300, 2, corr_hashes));)
+    G(197, get_nonpawn_hashes(corr_hashes, pos);)
+    G(197, corr_hashes[3] = get_material_hash(pos);)
     G(197, const A(1, i16, i32, i64) raw_eval = tt_hit ? tt_entry->static_eval : eval(pos); A(1, i16, i32, i64) static_eval = raw_eval;
   assert(static_eval < mate); assert(static_eval > -mate);)
     G(197, corr_hashes[4] = G(270, ss[1].prev_move.from) | G(270, ss[1].prev_move.to << 8);)
+    G(197, corr_hashes[5] = G(271, (G(272, ss->prev_move.from) | G(272, ss->prev_move.to << 8))) + G(271, 16384);)
     for (A(6, i8, u8, i16, u16, i32, u32, i64, u64) i = 0; i < 8; i++) {
       corr_entries[i] = &data->corrhist[corr_hashes[i] % corrhist_size];
       static_eval += *corr_entries[i] / 256;
@@ -1260,7 +1258,7 @@ search(
     }
 
     // NULL MOVE PRUNING
-    if (G(210, G(329, pos->colour[0]) & G(329, ~(G(330, pos->pieces[King]) | G(330, pos->pieces[Pawn])))) && G(210, depth > 2) && G(210, do_null) &&
+    if (G(210, G(329, pos->colour[0]) & G(329, ~(G(330, pos->pieces[Pawn]) | G(330, pos->pieces[King])))) && G(210, depth > 2) && G(210, do_null) &&
       G(210, static_eval >= beta)) {
       Position npos = *pos;
       G(211, flip_pos(&npos);)
@@ -1279,9 +1277,9 @@ search(
   }
 
   G(213, G(214, ss)[G(214, 2)].position_hash = tt_hash;)
+    G(213, A(3, u8, i16, u16, i32, u32, i64, u64) quiets_evaluated = 0;)
     G(213, A(1, i16, i32, i64) best_score = in_qsearch ? static_eval : -inf;)
     G(213, A(3, u8, i16, u16, i32, u32, i64, u64) moves_evaluated = 0;)
-    G(213, A(3, u8, i16, u16, i32, u32, i64, u64) quiets_evaluated = 0;)
     G(213, Move moves[max_moves]; ss->num_moves = movegen(H(95, 3, pos), H(95, 3, in_qsearch), H(95, 3, moves));)
     G(213, A(1, i8, u8, i16, u16, i32, u32, i64, u64) tt_flag = Upper;)
 
@@ -1337,8 +1335,8 @@ search(
 
       // LATE MOVE REDUCTION
       A(1, i32, i64)
-        reduction = G(228, depth > 3) && G(228, move_score <= 0) ? G(229, depth / 10) + G(229, moves_evaluated / 10) + G(229, (move_score / -370)) +
-        G(229, (G(230, alpha) == G(230, beta - 1))) + G(229, !improving)
+        reduction = G(228, depth > 3) && G(228, move_score <= 0) ? G(229, moves_evaluated / 10) + G(229, (move_score / -370)) + G(229, (G(230, alpha) == G(230, beta - 1))) +
+        G(229, !improving) + G(229, depth / 10)
         : 0;
 
       A(2, i16, i32, i64) score;
@@ -1419,7 +1417,7 @@ search(
         G(246, A(0, i32, i64) target = best_score - ss->static_eval; G(247, if (target < -182) { target = -182; }) G(247, if (target > 182) { target = 182; }))
 
         for (A(6, i8, u8, i16, u16, i32, u32, i64, u64) i = 0; i < 8; i++) {
-          *corr_entries[i] = (G(248, G(249, *corr_entries[i]) * G(249, (505 - dd))) + G(248, G(250, target) * G(250, 256) * G(250, dd))) / 505;
+          *corr_entries[i] = (G(248, G(250, target) * G(250, 256) * G(250, dd)) + G(248, G(249, *corr_entries[i]) * G(249, (505 - dd)))) / 505;
         }
     })
 
@@ -1571,26 +1569,15 @@ static void print_info(const Position* pos, const i32 depth, const i32 alpha, co
 }
 #endif
 
-G(333, S(1) void print_move(H(334, 1, ThreadData* const data), H(334, 1, const char* const label)) {
+// Only the main thread prints, so its data is addressed directly
+G(333, S(1) void print_move(const char* const label) {
+#ifndef FULL
+  ThreadData* const main_data = (ThreadData*)&thread_stacks[0][0];
+#endif
+  S(1) char move_name[8];
   G(335, putl(label);)
-    G(335, char move_name[8];
-  move_str(H(50, 3, data->pos.flipped), H(50, 3, &data->stack[0].best_move), H(50, 3, move_name));)
+    G(335, move_str(H(50, 3, main_data->pos.flipped), H(50, 3, &main_data->stack[0].best_move), H(50, 3, move_name));)
     puts(move_name);
-})
-
-G(333, S(1) void print_num(H(336, 1, const char* const label), H(336, 1, A(1, i16, i32, i64) value)) {
-  G(337, putl(label);
-  if (value < 0) {
-    G(338, putl("-");)
-      G(338, value = -value;)
-  })
-    G(337, static char buf[16]; // Must stay static, the last byte is the terminator
-  char* digits = &buf[15];)
-    do {
-      *--digits = G(339, '0') + G(339, value % 10);
-      value /= 10;
-    } while (value);
-  putl(digits);
 })
 
 S(1)
@@ -1629,9 +1616,7 @@ void iteratively_deepen(
 #ifndef FULL
     // Helper threads have unlimited time, so only the main thread prints
     if ((i64)elapsed < (i64)data->max_time) {
-      print_num(H(336, 2, "info depth "), H(336, 2, depth));
-      print_num(H(336, 3, " score cp "), H(336, 3, score));
-      print_move(H(334, 2, data), H(334, 2, " pv "));
+      print_move("info pv ");
     }
 #endif
 
@@ -1709,13 +1694,31 @@ void run_smp() {
 
   for (i32 i = 1; i < thread_count; i++) {
     ThreadHead* helper_head = (ThreadHead*)&thread_stacks[i][thread_stack_size - sizeof(ThreadHead)];
-    G(260, helper_head->data.max_time = -1LL;)
+    G(260, ((u8*)&helper_head->data.max_time)[7] = 0x80;) // 2^63, negative as signed so helpers never print
       G(260, helper_head->data.pos = main_data->pos;)
 #ifdef FULL
       helper_head->data.thread_id = i;
 #endif
+#ifdef FULL
     helper_head->entry = entry_mini;
     newthread(helper_head);
+#else
+    // The child runs the search on its new stack and exits, the parent continues after the asm.
+    // Its stack is only 8 byte aligned, which needs -mpreferred-stack-boundary=3
+    i64 ret;
+    asm volatile("syscall\n"
+      "test eax, eax\n"
+      "jnz 1f\n"
+      "mov rdi, rsp\n"
+      "call %P4\n"
+      "push 60\n" // SYS_exit
+      "pop rax\n"
+      "syscall\n"
+      "1:"
+      : "=a"(ret)
+      : "0"(56), "D"(0x50f00), "S"(&helper_head->data), "i"(iteratively_deepen)
+      : "rcx", "r11", "memory");
+#endif
   }
 
   iteratively_deepen(
@@ -1723,14 +1726,20 @@ void run_smp() {
     max_ply,
 #endif
     main_data);
-  if (can_stop) { stop = true; }
+#ifdef FULL
+  stop = true;
+#else
+  // Elapsed time becomes larger than any max_time, which ends all helper searches.
+  // start_time must be volatile, otherwise GCC removes this write
+  ((volatile u8*)&start_time)[7] = 0x40;
+#endif
 
   for (i32 i = 0; i < thread_count - 1; i++) {
     // TODO: sync ?
   }
 #endif
 
-  print_move(H(334, 3, main_data), H(334, 3, "bestmove "));
+  print_move("bestmove ");
 }
 
 #if defined(FULL) && !defined(NOSTDLIB)
@@ -1833,7 +1842,7 @@ S(1) void display_pos(Position* const pos) {
 }
 #endif
 
-S(0)
+S(1)
 C(0)
 Position start_pos = (Position){
     .ep = 0,
