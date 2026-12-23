@@ -1580,6 +1580,21 @@ G(333, S(1) void print_move(const char* const label) {
     puts(move_name);
 })
 
+G(333, S(1) void print_num(H(336, 1, const char* const label), H(336, 1, A(1, i16, i32, i64) value)) {
+  G(337, putl(label);
+  if (value < 0) {
+    G(338, putl("-");)
+      G(338, value = -value;)
+  })
+    G(337, static char buf[16]; // Must stay static, the last byte is the terminator
+  char* digits = &buf[15];)
+    do {
+      *--digits = G(339, '0') + G(339, value % 10);
+      value /= 10;
+    } while (value);
+  putl(digits);
+})
+
 S(1)
 void iteratively_deepen(
 #ifdef FULL
@@ -1616,7 +1631,8 @@ void iteratively_deepen(
 #ifndef FULL
     // Helper threads have unlimited time, so only the main thread prints
     if ((i64)elapsed < (i64)data->max_time) {
-      print_move("info pv ");
+      print_num(H(336, 2, "info score cp "), H(336, 2, score));
+      print_move(" pv ");
     }
 #endif
 
