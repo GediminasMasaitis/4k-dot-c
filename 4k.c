@@ -1293,8 +1293,8 @@ search(
     if (G(205, depth < 10) && G(205, !in_qsearch)) {
 
       G(206, {
-        // REVERSE FUTILITY PRUNING
-        if (static_eval - G(207, 39) * G(207, (depth - improving)) >= beta) {
+        // REVERSE FUTILITY PRUNING, smaller margin when the opponent's last move made their eval worse
+        if (static_eval - G(207, 39) * G(207, (depth - improving - (G(362, ss->static_eval) + G(362, ss[-1].static_eval) > 0))) >= beta) {
           return static_eval;
         }
       })
