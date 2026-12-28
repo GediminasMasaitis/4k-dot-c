@@ -1624,6 +1624,8 @@ void iteratively_deepen(
 #endif
     ThreadData *data) {
   A(1, i16, i32, i64) score = -inf;
+  G(350, Move prev_best = {0};)
+  G(350, A(1, i16, i32, i64) stability = 0;)
 #ifdef FULL
   for (A(4, i8, u8, i16, u16, i32, u32, i64, u64) depth = 1; depth < maxdepth; depth++) {
 #else
@@ -1650,7 +1652,11 @@ void iteratively_deepen(
       G(257, if (G(258, (G(259, score < beta) && G(259, score > alpha))) || G(258, elapsed > data->max_time)) { break; })
     }
 
-    if (G(303, elapsed > data->max_time / 10) || G(303, stop)) {
+    // BEST MOVE STABILITY
+    stability = move_equal(G(351, &data->stack[0].best_move), G(351, &prev_best)) ? stability + 1 : 0;
+    prev_best = data->stack[0].best_move;
+
+    if (G(303, elapsed > data->max_time / (G(352, 8) + G(352, 2 * (stability > 8 ? 8 : stability)))) || G(303, stop)) {
       break;
     }
   }
