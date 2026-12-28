@@ -1085,6 +1085,7 @@ typedef struct [[nodiscard]] {
   G(119, A(1, i16, i32, i64) static_eval;)
   G(119, A(3, u8, i16, u16, i32, u32, i64, u64) num_moves;)
   G(119, Move killer;)
+  G(119, A(1, i16, i32, i64) reduction;)
   G(119, Move prev_move;)
 } SearchStack;
 
@@ -1276,6 +1277,12 @@ search(
   }
 
   ss->static_eval = static_eval;
+
+  // HINDSIGHT EXTENSION, this node was reduced a lot but the opponent's eval did not get worse
+  if (G(363, !in_qsearch) && G(363, ss->reduction > 2) && G(363, G(364, static_eval) + G(364, ss[-1].static_eval) <= 0)) {
+    depth++;
+  }
+
   const A(1, bool, i8, u8, i16, u16, i32) improving = ply > 1 && static_eval > ss[-2].static_eval;
   if (G(199, tt_hit) && G(199, G(201, tt_entry->flag) != G(201, (static_eval > tt_entry->score)))) {
     static_eval = tt_entry->score;
@@ -1309,6 +1316,7 @@ search(
       Position npos = *pos;
       G(211, flip_pos(&npos);)
       G(211, npos.ep = 0;)
+      G(211, ss[1].reduction = 0;)
       G(211, A(0, i16, u16, i32, i64) nmp_red = (static_eval - beta) / 98; if (nmp_red > 3) { nmp_red = 3; })
       const A(2, i16, i32, i64) score = -search(
 #ifdef FULL
@@ -1387,6 +1395,7 @@ search(
 
     A(2, i16, i32, i64) score;
     while (true) {
+      ss[1].reduction = reduction;
       score = -search(
 #ifdef FULL
           nodes,
