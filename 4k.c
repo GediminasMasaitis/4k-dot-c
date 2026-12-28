@@ -1632,22 +1632,36 @@ void iteratively_deepen(
     // ASPIRATION WINDOWS
     G(254, A(1, i32, i64) window = 15;)
     G(254, size_t elapsed;)
+    G(254, A(1, i16, i32, i64) fail_highs = 0;)
+    G(255, A(0, i32, i64) beta = G(256, score) + G(256, window);)
+    G(255, A(0, i32, i64) alpha = score - window;)
     while (true) {
-      G(255, const A(0, i32, i64) beta = G(256, score) + G(256, window);)
-      G(255, const A(0, i32, i64) alpha = score - window;)
       score = search(
 #ifdef FULL
           &data->nodes,
 #endif
-          H(186, 4, H(187, 4, &data->pos), H(187, 4, data), H(187, 4, beta), H(187, 4, depth)), H(186, 4, H(188, 4, 0), H(188, 4, alpha), H(188, 4, false)));
+          H(186, 4, H(187, 4, &data->pos), H(187, 4, data), H(187, 4, beta), H(187, 4, depth > fail_highs ? depth - fail_highs : 1)),
+          H(186, 4, H(188, 4, 0), H(188, 4, alpha), H(188, 4, false)));
 #ifdef FULL
       if (data->thread_id == 0) {
         print_info(&data->pos, depth, alpha, beta, score, data->nodes, data->stack[0].best_move, data->max_time);
       }
 #endif
       elapsed = get_time() - start_time;
-      G(257, window *= 2;)
-      G(257, if (G(258, (G(259, score < beta) && G(259, score > alpha))) || G(258, elapsed > data->max_time)) { break; })
+      if (G(258, (G(259, score < beta) && G(259, score > alpha))) || G(258, elapsed > data->max_time)) {
+        break;
+      }
+      if (score >= beta) {
+        // FAIL HIGH: raise beta and search shallower
+        G(257, beta = G(359, score) + G(359, window);)
+        G(257, fail_highs++;)
+      } else {
+        // FAIL LOW: lower alpha and pull beta to the middle of the window
+        beta = (G(360, alpha) + G(360, beta)) / 2;
+        G(361, alpha = score - window;)
+        G(361, fail_highs = 0;)
+      }
+      window *= 2;
     }
 
     if (G(303, elapsed > data->max_time / 10) || G(303, stop)) {
