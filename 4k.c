@@ -1380,8 +1380,10 @@ search(
     moves_evaluated++;
 
     // LATE MOVE REDUCTION
+    // Reduce less if correction history changed the eval by more than 32
     A(1, i32, i64)
     reduction = G(228, depth > 3) && G(228, move_score <= 0) ? G(229, moves_evaluated / 10) + G(229, depth / 10) + G(229, !improving) +
+                                                                   G(229, -((A(1, u16, u32, u64))(G(342, raw_eval - ss->static_eval) + G(342, 32)) > 64)) +
                                                                    G(229, (move_score / -370)) + G(229, (G(230, alpha) == G(230, beta - 1)))
                                                              : 0;
 
